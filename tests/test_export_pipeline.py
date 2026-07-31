@@ -17,6 +17,18 @@ load_dotenv()
 
 
 def test_export_pipeline_writes_all_category_files(tmp_path):
+    import unittest
+
+    missing = [
+        key
+        for key in ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD")
+        if key not in os.environ
+    ]
+    if missing:
+        raise unittest.SkipTest(
+            f"Database not configured (missing env vars: {', '.join(missing)})"
+        )
+
     subprocess.run(
         [
             sys.executable,
