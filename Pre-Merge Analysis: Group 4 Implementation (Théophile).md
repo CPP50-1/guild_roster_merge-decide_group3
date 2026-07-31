@@ -1,4 +1,4 @@
-# Pre-Merge Analysis: Group 4 Implementation (Théophile)
+# Pre-Merge Analysis: Group 4 vs Group 1 & 3 Implementation
 
 ## Implementation Overview
 * **Classes & Attributes:**
