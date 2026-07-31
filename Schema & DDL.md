@@ -1,7 +1,5 @@
 Building on https://github.com/CPP50-1/guild_roster_merge-decide_group3/issues/10#issuecomment-5132514787 , we now need to translate the conceptual domain model into a concrete relational database schema. Based on the requirements for Part 1, we need to map our Decision Log into a strict Column Plan, define all our `CHECK` constraints for our categorical data, and write the raw PostgreSQL `DDL` with deliberate choices for our Foreign Keys.
 
-@juldhyne , @R3dn0,  please review the plan bellow and tell me if you agree or disagree / want to suggest changes 
-
 ### 1. Decision Log -> Column Plan
 
 Every entity receives a `SERIAL` surrogate primary key, and natural identifiers (like names) are protected with `UNIQUE` constraints.
