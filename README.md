@@ -10,7 +10,7 @@ the developer it belongs to.
 
 ```bash
 cd fantasy_guild_roster_skeleton
-pip install -r requirements-dev.txt
+.venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -v
 ```
 
