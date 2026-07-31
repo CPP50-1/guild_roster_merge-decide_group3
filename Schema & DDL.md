@@ -4,6 +4,7 @@ Building on https://github.com/CPP50-1/guild_roster_merge-decide_group3/issues/1
 
 Every entity receives a `SERIAL` surrogate primary key, and natural identifiers (like names) are protected with `UNIQUE` constraints.
 
+<!-- mermaid code generated from the sql bellow using https://www.drawdb.app -->
 
 ```mermaid
 erDiagram
