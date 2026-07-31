@@ -39,8 +39,22 @@ def run_query():
 
 
 def test_schema_introspection_check_literals_contract():
-    columns, rows = run_query()
+    import unittest
 
+    missing = [
+        key
+        for key in ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD")
+        if key not in os.environ
+    ]
+    if missing:
+        raise unittest.SkipTest(
+            f"Database not configured (missing env vars: {', '.join(missing)})"
+        )
+
+    try:
+        columns, rows = run_query()
+    except psycopg2.OperationalError as exc:
+        raise unittest.SkipTest(f"Database not reachable: {exc}")
     assert columns == [
         "table_name",
         "constraint_name",
