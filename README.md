@@ -34,7 +34,7 @@ Before executing any of the database seeding scripts or HTML/CSS queries, you mu
     docker compose exec -T db psql -U devuser -d guild_roster < schema.sql
     ```
     
-3.  **Environment setup:** Ensure you have installed the necessary database drivers (e.g., `pip install psycopg2-binary python-dotenv`). Copy the provided `.env.example` file, rename it to `.env`, and place it in the root of the repository so your scripts can securely access the database credentials.
+3.  **Environment setup:** Run `pip install -r requirements.txt`. Copy the provided `.env.example` file, rename it to `.env`, and place it in the root of the repository so your scripts can securely access the database credentials.
 
 ## What's given vs. what's a TODO
 
