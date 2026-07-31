@@ -4,6 +4,92 @@ Building on https://github.com/CPP50-1/guild_roster_merge-decide_group3/issues/1
 
 Every entity receives a `SERIAL` surrogate primary key, and natural identifiers (like names) are protected with `UNIQUE` constraints.
 
+
+```mermaid
+erDiagram
+	character }o--|| roster : references
+	dungeon_floor }o--|| dungeon : references
+	dungeon_result }o--|| dungeon : references
+	dungeon_result }o--|| roster : references
+	dungeon_log }o--|| dungeon_result : references
+	character_items }o--|| character : references
+	character_items }o--|| item : references
+	character_quests }o--|| character : references
+	character_quests }o--|| quest : references
+
+	roster {
+		SERIAL id
+		VARCHAR(100) name
+	}
+
+	character {
+		SERIAL id
+		INTEGER roster_id
+		VARCHAR(50) name
+		VARCHAR(20) class_type
+		INTEGER hp
+		INTEGER base_hp
+		INTEGER level
+		VARCHAR(20) status
+	}
+
+	item {
+		SERIAL id
+		VARCHAR(100) name
+		VARCHAR(20) rarity
+		INTEGER value
+	}
+
+	quest {
+		SERIAL id
+		VARCHAR(100) name
+		INTEGER reward_gold
+		INTEGER min_level
+	}
+
+	dungeon {
+		SERIAL id
+		VARCHAR(100) name
+		INTEGER floor_count
+	}
+
+	dungeon_floor {
+		SERIAL id
+		INTEGER dungeon_id
+		INTEGER sequence
+		VARCHAR(20) floor_type
+	}
+
+	dungeon_result {
+		SERIAL id
+		INTEGER dungeon_id
+		INTEGER roster_id
+		VARCHAR(20) result_type
+	}
+
+	dungeon_log {
+		SERIAL id
+		INTEGER dungeon_result_id
+		INTEGER sequence
+		TEXT log
+	}
+
+	character_items {
+		INTEGER character_id
+		INTEGER item_id
+		INTEGER quantity
+	}
+
+	character_quests {
+		INTEGER character_id
+		INTEGER quest_id
+		VARCHAR(20) status
+		TIMESTAMP date_assigned
+	}
+```
+
+<!--
+
 * **`roster`**
 * `id`: SERIAL PK
 * `name`: VARCHAR(100) UNIQUE (Natural identifier)
@@ -83,7 +169,7 @@ Every entity receives a `SERIAL` surrogate primary key, and natural identifiers 
 * `status`: VARCHAR(20) CHECK IN ('assigned', 'in_progress', 'completed')
 * `date_assigned`: TIMESTAMP
 
-
+-->
 
 *(Note on `ON DELETE CASCADE`: For all foreign keys, `CASCADE` was chosen intentionally. In this domain, a character's inventory and quest assignments have no logical existence without the character. Likewise, if a specific item or quest is completely removed from the game, the junction records tracking them should also be purged to prevent orphaned references)*.
 
