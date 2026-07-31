@@ -1,15 +1,98 @@
 # Schema & DDL
 
-Building on the original domain plan, this document is the final schema reference
-for the implemented guild roster database. It records the structural decisions,
-the live PostgreSQL DDL, and the rationale behind the relationships and
-constraints that were kept in the final schema.
+This document is the final schema reference for the implemented guild roster database. It records the structural decisions, the live PostgreSQL DDL, and the rationale behind the relationships and constraints that were kept in the final schema.
 
 ## 1. Decision Log -> Column Plan
 
 Each entity keeps a `SERIAL` surrogate primary key, and natural identifiers are
 protected with `UNIQUE` constraints.
 
+<!-- mermaid code generated from the sql bellow using https://www.drawdb.app -->
+
+```mermaid
+erDiagram
+	character }o--|| roster : references
+	dungeon_floor }o--|| dungeon : references
+	dungeon_result }o--|| dungeon : references
+	dungeon_result }o--|| roster : references
+	dungeon_log }o--|| dungeon_result : references
+	character_items }o--|| character : references
+	character_items }o--|| item : references
+	character_quests }o--|| character : references
+	character_quests }o--|| quest : references
+
+	roster {
+		SERIAL id
+		VARCHAR(100) name
+	}
+
+	character {
+		SERIAL id
+		INTEGER roster_id
+		VARCHAR(50) name
+		VARCHAR(20) class_type
+		INTEGER hp
+		INTEGER base_hp
+		INTEGER level
+		VARCHAR(20) status
+	}
+
+	item {
+		SERIAL id
+		VARCHAR(100) name
+		VARCHAR(20) rarity
+		INTEGER value
+	}
+
+	quest {
+		SERIAL id
+		VARCHAR(100) name
+		INTEGER reward_gold
+		INTEGER min_level
+	}
+
+	dungeon {
+		SERIAL id
+		VARCHAR(100) name
+		INTEGER floor_count
+	}
+
+	dungeon_floor {
+		SERIAL id
+		INTEGER dungeon_id
+		INTEGER sequence
+		VARCHAR(20) floor_type
+	}
+
+	dungeon_result {
+		SERIAL id
+		INTEGER dungeon_id
+		INTEGER roster_id
+		VARCHAR(20) result_type
+	}
+
+	dungeon_log {
+		SERIAL id
+		INTEGER dungeon_result_id
+		INTEGER sequence
+		TEXT log
+	}
+
+	character_items {
+		INTEGER character_id
+		INTEGER item_id
+		INTEGER quantity
+	}
+
+	character_quests {
+		INTEGER character_id
+		INTEGER quest_id
+		VARCHAR(20) status
+		TIMESTAMP date_assigned
+	}
+```
+
+<!--
 ### `roster`
 - `id`: SERIAL PK
 - `name`: VARCHAR(100) UNIQUE (natural identifier)
@@ -69,6 +152,7 @@ protected with `UNIQUE` constraints.
 - `quest_id`: INTEGER FK -> `quest.id`, `ON DELETE CASCADE`
 - `status`: VARCHAR(20) CHECK IN (`assigned`, `in_progress`, `completed`)
 - `date_assigned`: TIMESTAMP
+-->
 
 ### Cascade choice
 
