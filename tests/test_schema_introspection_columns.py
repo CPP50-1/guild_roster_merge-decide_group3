@@ -9,7 +9,7 @@ To run this test:
 
 start Postgres with `docker compose up -d`
 if needed, apply the schema with `docker compose exec -T db psql -U devuser -d guild_roster < schema.sql`
-install test dependencies with `pip install -r requirements-dev.txt`
+install test dependencies with `.venv/bin/python -m pip install -r requirements-dev.txt`
 run only this test with `.venv/bin/python -m pytest tests/test_schema_introspection_columns.py -v`
 """
 
