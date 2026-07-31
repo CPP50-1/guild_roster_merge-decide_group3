@@ -105,7 +105,7 @@ CREATE TABLE character_items (
     CONSTRAINT character_items_item_id_fkey FOREIGN KEY (item_id) REFERENCES item(id) ON DELETE CASCADE,
     CONSTRAINT character_items_quantity_check CHECK (quantity >= 1)
 );
-CREATE INDEX idx_character_items_character_id ON character_items(character_id);
+-- (character_id is already indexed via PRIMARY KEY (character_id, item_id))
 CREATE INDEX idx_character_items_item_id ON character_items(item_id);
 
 CREATE TABLE character_quests (
