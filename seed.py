@@ -1,11 +1,18 @@
+"""Seed the guild_roster PostgreSQL database with real domain objects.
+
+The whole seeding runs as a single unit of work: psycopg2's ``with conn:``
+context manager issues a COMMIT when the block finishes without error and a
+ROLLBACK if any statement raises. No manual BEGIN/COMMIT/ROLLBACK needed.
+"""
 import os
 import random
+
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-from guild.models import Warrior, Mage, Rogue, Paladin, LoggedMage
 from guild.items import Item, Rarity
-from guild.quests import daily_quests, guild_quests, event_quests
+from guild.models import LoggedMage, Mage, Paladin, Rogue, Warrior
+from guild.quests import daily_quests, event_quests, guild_quests
 from guild.roster import Roster
 
 SUBCLASS_MAP = {"LoggedMage": "Mage"}
@@ -27,15 +34,13 @@ def get_conn():
     )
 
 
-def main():
-    conn = get_conn()
-    conn.autocommit = False
-    cur = conn.cursor()
+def seed(conn):
+    """Populate the database inside the caller's transaction.
 
-    try:
-        # --- 3. BEGIN ---
-        cur.execute("BEGIN;")
-
+    Uses strict %s parameterization everywhere and RETURNING clauses to
+    capture generated IDs for the N-N junction tables.
+    """
+    with conn.cursor() as cur:
         # --- 4. Insert roster ---
         roster_name = "Guild Alpha"
         cur.execute(
@@ -45,7 +50,7 @@ def main():
         roster_id = cur.fetchone()["id"]
         print(f"Roster created: id={roster_id}")
 
-        # --- 5. Insert characters ---
+        # --- 5. Insert characters (iterating via the custom RosterIterator) ---
         chars = [
             Warrior("Grom", level=5),
             Mage("Jaina", level=4),
@@ -118,7 +123,8 @@ def main():
                     """
                     INSERT INTO character_items (character_id, item_id, quantity)
                     VALUES (%s, %s, %s)
-                    ON CONFLICT (character_id, item_id) DO UPDATE SET quantity = character_items.quantity + EXCLUDED.quantity;
+                    ON CONFLICT (character_id, item_id)
+                    DO UPDATE SET quantity = character_items.quantity + EXCLUDED.quantity;
                     """,
                     (cid, iid, qty),
                 )
@@ -127,7 +133,6 @@ def main():
         # --- 9. character_quests (N-N) ---
         # Assign each character 1-2 quests they qualify for
         for cname, cid in char_ids.items():
-            # Find quests where char.level >= min_level
             char_obj = next(c for c in chars if c.name == cname)
             eligible = [q for q in all_quests if char_obj.level >= q["min_level"]]
             for _ in range(random.randint(1, min(2, len(eligible)))):
@@ -143,8 +148,7 @@ def main():
                 )
                 print(f"  {cname} -> quest {q['name']}")
 
-        # --- 10. Random extra data ---
-        # Extra characters
+        # --- 10. Random extra data (enough rows for pagination/filtering) ---
         classes = [Warrior, Mage, Rogue]
         for i in range(20):
             cls = random.choice(classes)
@@ -171,7 +175,6 @@ def main():
             if cur.rowcount:
                 print(f"  Extra char {c.name} added")
 
-        # Extra items
         for i in range(15):
             name = f"Item_{i}"
             rarity = random.choice(list(Rarity))
@@ -181,59 +184,15 @@ def main():
                 (name, rarity.name, value),
             )
 
-        # --- 11. COMMIT ---
-        conn.commit()
-        print("\n✅ Seed committed successfully!")
 
-        # --- 12. Tests ---
-        print("\n--- Test 1: CHECK constraint rollback ---")
-        try:
-            with conn.cursor() as c2:
-                c2.execute("BEGIN;")
-                # hp < 0 violates CHECK (hp >= 0)
-                c2.execute(
-                    "INSERT INTO character (roster_id, name, class_type, hp, base_hp, level, status) VALUES (%s, %s, %s, %s, %s, %s, %s);",
-                    (roster_id, "BadChar", "Warrior", -10, 15, 1, "Alive"),
-                )
-                c2.execute("COMMIT;")
-        except psycopg2.IntegrityError as e:
-            conn.rollback()
-            print(f"  Rollback OK: {e.pgcode} - {e.diag.message_primary}")
-
-        print("\n--- Test 2: SQL Injection proof ---")
-        malicious = "'; DROP TABLE character; --"
-        try:
-            with conn.cursor() as c2:
-                # 1. SAFE: %s parameterization. mogrify() shows the exact SQL
-                #    that would be sent to the server — the payload stays a
-                #    quoted string literal, never parsed as SQL.
-                safe_sql = "SELECT COUNT(*) AS n FROM character WHERE name = %s;"
-                rendered = c2.mogrify(safe_sql, (malicious,)).decode()
-                print(f"  [SAFE] parameterized SQL sent to server: {rendered}")
-                c2.execute(safe_sql, (malicious,))
-                n = c2.fetchone()["n"]
-                print(f"  [SAFE] query executed, {n} row(s) matched, nothing dropped.")
-
-                # 2. DANGEROUS: string concatenation splices the payload
-                #    verbatim into the SQL string. We only build it and print
-                #    it — executing it would actually run DROP TABLE.
-                dangerous_sql = f"SELECT * FROM character WHERE name = '{malicious}';"
-                print(f"  [DANGER] f-string concatenated SQL: {dangerous_sql}")
-                if "DROP TABLE" in dangerous_sql:
-                    print(
-                        "  [DANGER] payload spliced verbatim — executing this "
-                        "would DROP the 'character' table. NEVER build SQL by concatenation."
-                    )
-        except Exception as e:
-            conn.rollback()
-            print(f"  Error: {e}")
-
-    except Exception as e:
-        conn.rollback()
-        print(f"❌ Error: {e}")
-        raise
+def main():
+    conn = get_conn()
+    try:
+        # A single unit of work: COMMIT on success, ROLLBACK on any error.
+        with conn:
+            seed(conn)
+        print("\nSeed committed successfully!")
     finally:
-        cur.close()
         conn.close()
 
 
