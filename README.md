@@ -10,13 +10,54 @@ the developer it belongs to.
 
 ```bash
 cd fantasy_guild_roster_skeleton
-pip install pytest
-python -m pytest -v
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -v
 ```
 
 Right now, **40 tests fail and 11 pass**, that's the expected starting
 point, not a bug. The 11 that pass exercise infrastructure that's already
 given (see below). As you fill in TODOs, more should go green.
+
+## Database Setup (Part 2)
+
+Before executing any of the database seeding scripts or HTML/CSS queries, you must spin up the local PostgreSQL instance and apply the structural schema.
+
+1.  **Start the database container:**
+    
+    ```
+    docker compose up -d
+    ```
+    
+2.  **Apply the schema (`schema.sql`):**
+    
+    ```
+    docker compose exec -T db psql -U devuser -d guild_roster < schema.sql
+    ```
+    
+3.  **Environment setup:** Run `pip install -r requirements.txt`. Copy the provided `.env.example` file, rename it to `.env`, and place it in the root of the repository so your scripts can securely access the database credentials.
+
+## Schema Introspection and Export
+
+The introspection work for Part 2 lives in [sql/introspection](sql/introspection):
+
+- [schema_introspection_columns.sql](sql/introspection/schema_introspection_columns.sql)
+- [schema_introspection_constraints.sql](sql/introspection/schema_introspection_constraints.sql)
+- [schema_introspection_check_literals.sql](sql/introspection/schema_introspection_check_literals.sql)
+
+The export pipeline that combines the roster, KPI, list, and introspection query results is [scripts/export_pipeline.py](scripts/export_pipeline.py).
+
+To run the exporter and write JSON outputs to the default `exports/` directory:
+
+```bash
+.venv/bin/python scripts/export_pipeline.py
+```
+
+The generated files are:
+
+- `exports/roster.json`
+- `exports/kpis.json`
+- `exports/lists.json`
+- `exports/introspection.json`
 
 ## What's given vs. what's a TODO
 
