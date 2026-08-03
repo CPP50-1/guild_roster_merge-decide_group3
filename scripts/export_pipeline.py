@@ -14,152 +14,49 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 INTROSPECTION_DIR = ROOT / "sql" / "introspection"
+QUERIES_DIR = ROOT / "sql" / "queries"
 DEFAULT_OUTPUT_DIR = ROOT / "exports"
 
 
-ROSTER_QUERY = """
-SELECT
-    r.id AS roster_id,
-    r.name AS roster_name,
-    c.id AS character_id,
-    c.name AS character_name,
-    c.class_type,
-    c.hp,
-    c.base_hp,
-    c.level,
-    c.status
-FROM roster r
-LEFT JOIN character c
-    ON c.roster_id = r.id
-ORDER BY r.name, c.name;
-"""
+ROSTER_QUERY = QUERIES_DIR / "get_roster.sql"
 
 
-KPI_QUERIES: Mapping[str, str] = OrderedDict(
+KPI_QUERIES: Mapping[str, Path] = OrderedDict(
     [
         (
             "active_character_count",
-            """
-            SELECT COUNT(*) AS active_character_count
-            FROM character
-            WHERE status = 'Alive';
-            """,
+            QUERIES_DIR / "get_active_character_count.sql",
         ),
         (
             "in_progress_quest_count",
-            """
-            SELECT COUNT(*) AS in_progress_quest_count
-            FROM character_quests
-            WHERE status = 'in_progress';
-            """,
+            QUERIES_DIR / "get_in_progress_quest_count.sql",
         ),
         (
             "low_hp_character_count",
-            """
-            SELECT COUNT(*) AS low_hp_character_count
-            FROM character
-            WHERE hp <= GREATEST(1, base_hp / 4);
-            """,
+            QUERIES_DIR / "get_low_hp_character_count.sql",
         ),
         (
             "low_stock_item_count",
-            """
-            SELECT COUNT(*) AS low_stock_item_count
-            FROM character_items
-            WHERE quantity <= 1;
-            """,
+            QUERIES_DIR / "get_low_stock_item_count.sql",
         ),
     ]
 )
 
 
-LIST_QUERIES: Mapping[str, str] = OrderedDict(
+LIST_QUERIES: Mapping[str, Path] = OrderedDict(
     [
         (
             "characters_by_status",
-            """
-            SELECT
-                name,
-                class_type,
-                hp,
-                base_hp,
-                level,
-                status
-            FROM character
-            ORDER BY
-                CASE status
-                    WHEN 'Alive' THEN 1
-                    WHEN 'Defeated' THEN 2
-                    ELSE 3
-                END,
-                level DESC,
-                name;
-            """,
+            QUERIES_DIR / "get_characters_by_status.sql",
         ),
-        (
-            "items_by_rarity",
-            """
-            SELECT
-                name,
-                rarity,
-                value
-            FROM item
-            ORDER BY
-                CASE rarity
-                    WHEN 'LEGENDARY' THEN 1
-                    WHEN 'EPIC' THEN 2
-                    WHEN 'RARE' THEN 3
-                    WHEN 'UNCOMMON' THEN 4
-                    WHEN 'COMMON' THEN 5
-                    ELSE 6
-                END,
-                name;
-            """,
-        ),
+        ("items_by_rarity", QUERIES_DIR / "get_items_by_rarity.sql"),
         (
             "dungeon_floors_by_type",
-            """
-            SELECT
-                d.name AS dungeon_name,
-                df.sequence,
-                df.floor_type
-            FROM dungeon_floor df
-            JOIN dungeon d
-                ON d.id = df.dungeon_id
-            ORDER BY
-                d.name,
-                CASE df.floor_type
-                    WHEN 'Boss' THEN 1
-                    WHEN 'Combat' THEN 2
-                    WHEN 'Treasure' THEN 3
-                    WHEN 'Empty' THEN 4
-                    ELSE 5
-                END,
-                df.sequence;
-            """,
+            QUERIES_DIR / "get_dungeon_floors_by_type.sql",
         ),
         (
             "dungeon_results_by_result_type",
-            """
-            SELECT
-                d.name AS dungeon_name,
-                r.name AS roster_name,
-                dr.result_type
-            FROM dungeon_result dr
-            JOIN dungeon d
-                ON d.id = dr.dungeon_id
-            JOIN roster r
-                ON r.id = dr.roster_id
-            ORDER BY
-                CASE dr.result_type
-                    WHEN 'Victory' THEN 1
-                    WHEN 'Retreat' THEN 2
-                    WHEN 'Defeat' THEN 3
-                    ELSE 4
-                END,
-                d.name,
-                r.name;
-            """,
+            QUERIES_DIR / "get_dungeon_results_by_result_type.sql",
         ),
     ]
 )
@@ -169,7 +66,10 @@ INTROSPECTION_FILES: Mapping[str, Path] = OrderedDict(
     [
         ("columns", INTROSPECTION_DIR / "schema_introspection_columns.sql"),
         ("constraints", INTROSPECTION_DIR / "schema_introspection_constraints.sql"),
-        ("check_literals", INTROSPECTION_DIR / "schema_introspection_check_literals.sql"),
+        (
+            "check_literals",
+            INTROSPECTION_DIR / "schema_introspection_check_literals.sql",
+        ),
     ]
 )
 
@@ -186,10 +86,7 @@ def query_to_rows(cursor, query: str) -> Dict[str, Any]:
 
 
 def export_group(cursor, queries: Mapping[str, str]) -> Dict[str, Any]:
-    return {
-        name: query_to_rows(cursor, query)
-        for name, query in queries.items()
-    }
+    return {name: query_to_rows(cursor, query) for name, query in queries.items()}
 
 
 def export_file(path: Path, payload: Mapping[str, Any]) -> None:
@@ -201,15 +98,24 @@ def export_file(path: Path, payload: Mapping[str, Any]) -> None:
 
 def build_payload(conn) -> Dict[str, Any]:
     with conn.cursor() as cursor:
+        roster_query = load_query(ROSTER_QUERY)
+        kpis_queries = OrderedDict(
+            (name, load_query(path)) for name, path in KPI_QUERIES.items()
+        )
+
+        list_queries = OrderedDict(
+            (name, load_query(path)) for name, path in LIST_QUERIES.items()
+        )
+
         introspection_queries = OrderedDict(
             (name, load_query(path)) for name, path in INTROSPECTION_FILES.items()
         )
 
         return {
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "roster": query_to_rows(cursor, ROSTER_QUERY),
-            "kpis": export_group(cursor, KPI_QUERIES),
-            "lists": export_group(cursor, LIST_QUERIES),
+            "roster": query_to_rows(cursor, roster_query),
+            "kpis": export_group(cursor, kpis_queries),
+            "lists": export_group(cursor, list_queries),
             "introspection": export_group(cursor, introspection_queries),
         }
 
@@ -243,22 +149,34 @@ def main() -> None:
     finally:
         connection.close()
 
-    export_file(output_dir / "roster.json", {
-        "generated_at": payload["generated_at"],
-        **payload["roster"],
-    })
-    export_file(output_dir / "kpis.json", {
-        "generated_at": payload["generated_at"],
-        "queries": payload["kpis"],
-    })
-    export_file(output_dir / "lists.json", {
-        "generated_at": payload["generated_at"],
-        "queries": payload["lists"],
-    })
-    export_file(output_dir / "introspection.json", {
-        "generated_at": payload["generated_at"],
-        "queries": payload["introspection"],
-    })
+    export_file(
+        output_dir / "roster.json",
+        {
+            "generated_at": payload["generated_at"],
+            **payload["roster"],
+        },
+    )
+    export_file(
+        output_dir / "kpis.json",
+        {
+            "generated_at": payload["generated_at"],
+            "queries": payload["kpis"],
+        },
+    )
+    export_file(
+        output_dir / "lists.json",
+        {
+            "generated_at": payload["generated_at"],
+            "queries": payload["lists"],
+        },
+    )
+    export_file(
+        output_dir / "introspection.json",
+        {
+            "generated_at": payload["generated_at"],
+            "queries": payload["introspection"],
+        },
+    )
 
 
 if __name__ == "__main__":
