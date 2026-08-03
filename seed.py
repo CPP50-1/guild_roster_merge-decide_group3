@@ -204,20 +204,29 @@ def main():
         malicious = "'; DROP TABLE character; --"
         try:
             with conn.cursor() as c2:
-                c2.execute(
-                    "SELECT * FROM character WHERE name = %s;",
-                    (malicious,),
-                )
-                print(
-                    "  Parameterized query safe: no injection, returned",
-                    c2.rowcount,
-                    "rows",
-                )
-        except Exception as e:
-            print(f"  Error: {e}")
+                # 1. SAFE: %s parameterization. mogrify() shows the exact SQL
+                #    that would be sent to the server — the payload stays a
+                #    quoted string literal, never parsed as SQL.
+                safe_sql = "SELECT COUNT(*) AS n FROM character WHERE name = %s;"
+                rendered = c2.mogrify(safe_sql, (malicious,)).decode()
+                print(f"  [SAFE] parameterized SQL sent to server: {rendered}")
+                c2.execute(safe_sql, (malicious,))
+                n = c2.fetchone()["n"]
+                print(f"  [SAFE] query executed, {n} row(s) matched, nothing dropped.")
 
-        # Show string concat would be dangerous (demo only, don't run on prod)
-        print("  String concat version would execute the DROP TABLE (DANGEROUS)")
+                # 2. DANGEROUS: string concatenation splices the payload
+                #    verbatim into the SQL string. We only build it and print
+                #    it — executing it would actually run DROP TABLE.
+                dangerous_sql = f"SELECT * FROM character WHERE name = '{malicious}';"
+                print(f"  [DANGER] f-string concatenated SQL: {dangerous_sql}")
+                if "DROP TABLE" in dangerous_sql:
+                    print(
+                        "  [DANGER] payload spliced verbatim — executing this "
+                        "would DROP the 'character' table. NEVER build SQL by concatenation."
+                    )
+        except Exception as e:
+            conn.rollback()
+            print(f"  Error: {e}")
 
     except Exception as e:
         conn.rollback()
